@@ -1,9 +1,9 @@
 """Simple baseline traders, evaluated on held-out market seeds.
 
-These set the bar the Week 3 neural-network victim has to beat. Every policy sees only what the
+These set the bar a learned trading model has to beat. Every policy sees only what the
 learning agent sees (the 27-number observation) and returns 0 = hold, 1 = buy, 2 = sell.
 
-Seeds follow the project's fixed split (docs/threat_model.md):
+Seeds follow the project's fixed split (docs/future_work_adversarial.md):
     training 0-999 | validation 1000-1099 | test 2000-2099 (final numbers only)
 
     python -m eval.baselines --episodes 30

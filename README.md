@@ -1,21 +1,21 @@
-# Adversarial Robustness of Neural Trading Models
+# Predicting Market Dynamics with a JEPA-Inspired World Model in a Multi-Asset Agent-Based Stock Market Simulator
 
-How much damage can a budget-limited attacker do to a neural trading model in a simulated market?
+Can a small neural network, trained only on data from a simulated stock market, learn to predict how that market will behave next?
 
-**Status: Week 1 of 8, simulator core only.** There is no victim model or attacker yet.
+**Status: building. The single-asset market engine (order book, matching, agents) is done and tested. Next: a multi-asset market with company fundamentals and five trading firms, then the JEPA-style predictor.**
 
 > **Simulation only.** Nothing here connects to a real exchange, broker or live data feed, and it
 > should never be pointed at one. Results describe an artificial market, not real markets.
 > This is an educational project, not investment advice.
 
 ## The idea
-1. Build a fake market (a limit order book with trading agents).
-2. Train a neural network to trade profitably in it (the **victim**).
-3. Train an **attacker** that may only place and cancel orders, never touch the victim's code or data.
-4. Measure a **fragility score**: how much the victim loses per unit of attacker cost.
-5. Test defences, and test how the victim copes when market conditions change.
+1. Build a simulated market: 30 listed companies, each with changing fundamentals (earnings, sector and macro effects), traded through real limit order books.
+2. Add five trading firms with different strategies (momentum, value, market-making, mean-reversion, news-reaction), plus background retail flow for liquidity.
+3. Record what happens: order-book depth, prices, volume and firm positions.
+4. Train a small JEPA-inspired model that encodes a window of market history into a latent representation and predicts the representation of the next window.
+5. Judge it honestly: compare against simple baselines (persistence, linear model) on held-out simulation runs.
 
-The precise rules are in [`docs/threat_model.md`](docs/threat_model.md).
+An adversarial-attacker study (how much damage a budget-limited attacker can do to a trading model) was the original plan and is now future work. See [`docs/future_work_adversarial.md`](docs/future_work_adversarial.md).
 
 ## Quick start
 
@@ -41,46 +41,53 @@ python -m sim.run_day --steps 20000 --traders 100
 ```
 
 ## Layout
-| Folder | Purpose |
-|---|---|
-| `sim/` | order book, market engine, shared types, `run_day` script |
-| `agents/` | trading agents (noise traders now; more in Week 2) |
-| `victim/` | the neural trading model (Week 3) |
-| `attacker/` | the attacker (Weeks 4-5) |
-| `eval/` | plots and evaluation helpers |
-| `tests/` | automated tests |
-| `docs/` | threat model and simulator design notes |
+| Folder | Purpose | State |
+|---|---|---|
+| `sim/` | order book, market engine, shared types, `run_day` script | built (single asset) |
+| `agents/` | noise traders, market maker, trend follower | built |
+| `eval/` | plots, realism checks, baselines | built |
+| `tests/` | automated tests | built |
+| `docs/` | simulator design notes, adversarial future-work notes | built |
+| `future_work/` | placeholders for the attacker study (`attacker/`, `victim/`) | parked |
+
+Planned modules: multi-asset exchange, company fundamentals (`company_sim`), five trading firms (`trading_agents`), data recorder, JEPA predictor (`jepa_predictor`), evaluation against baselines.
 
 ## Roadmap
-| Week | Focus |
+| Stage | Focus |
 |---|---|
-| 1 | Simulator core (done) |
-| 2 | Believable market (fat tails, volatility clustering), RL environment, baseline traders |
-| 3 | Train the victim |
-| 4-5 | Attacker, fragility score |
-| 6 | Defences and market-regime shift |
-| 7-8 | Final runs, demo, write-up |
+| Done | Single-asset simulator core, believable-market checks, baseline traders |
+| Next | Multi-asset exchange and company fundamentals (small slice first: 5 companies, 2 firms) |
+| Then | The five trading firms and background retail flow |
+| Then | Data recorder and dataset |
+| Then | JEPA-style predictor and evaluation against baselines |
+| Last | Scale up to 30 companies and 5 firms, final runs, write-up |
+| Later | Adversarial-attacker study (future work) |
 
 ## Known limitations
-One asset, no exchange fees, no latency, no margin limits, self-trades allowed. The Week 1 market
-contains only noise traders, so it behaves like a random walk. See
+The current market has one asset, no company fundamentals, no exchange fees, no latency, no margin limits, and self-trades are allowed. The market is a simulation, so any model trained on it learns the rules of the simulation, not real markets. See
 [`docs/simulator_design.md`](docs/simulator_design.md).
-  
+
 ## First observations
 
 I compared 10 and 50 noise traders over 5,000 steps on seeds 1 to 3. With 5 times fewer traders the market traded about 5.3 times less. That is expected by construction, because each noise trader acts at the same rate, so volume scales with the number of traders. The more informative differences were a wider average spread (1.97 vs 1.69 ticks) and moments when one side of the book had no quotes. This suggests a thin market is more expensive to trade in and sometimes has no one to trade with. Limitation: three seeds is a small sample, so I treat the price-range difference as a hint, not a result.
 
 ## Related work
 
-Adversarial attacks on trading systems have been studied before. This project does not claim to be the first.
+This project does not claim to be the first of its kind. Check each reference before citing it in the final report.
 
+World models and JEPA:
+- LeCun, *A Path Towards Autonomous Machine Intelligence* (2022)
+- Assran et al., *Self-Supervised Learning from Images with a Joint-Embedding Predictive Architecture* (I-JEPA, arXiv:2301.08243)
+
+Agent-based market simulation:
+- Byrd, Hybinette and Balch, *ABIDES: Towards High-Fidelity Multi-Agent Market Simulation* (arXiv:1904.12066)
+
+Adversarial attacks on trading systems (relevant to the planned future-work study):
 - Miot, *Adversarial trading* (arXiv:2101.03128)
 - *Gray-box Adversarial Attack of Deep Reinforcement Learning-based Trading Agents* (arXiv:2309.14615)
 - Goldblum et al., *Adversarial Attacks on Machine Learning Systems for High-Frequency Trading* (arXiv:2002.09565)
 - Faghan et al., *Adversarial Attacks on Deep Algorithmic Trading Policies* (arXiv:2010.11388)
 - Wang and Wellman, *Market Manipulation: An Adversarial Learning Framework for Detection and Evasion* (IJCAI 2020)
-
-This project aims to provide an open, tested and reproducible simulator with a budget-limited attacker, a fragility score, a measured defence cost and a regime-shift test. These parts are planned, not yet built.
 
 ## Licence
 This project is licensed under the MIT License.
