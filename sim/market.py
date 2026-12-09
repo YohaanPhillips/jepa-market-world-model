@@ -43,6 +43,8 @@ class Market:
         self._agent_rngs = [np.random.default_rng(c) for c in children[1:]]
 
         self.accounts: Dict[str, Account] = {i: Account(initial_cash, initial_shares) for i in ids}
+        self.initial_cash = initial_cash
+        self.initial_shares = initial_shares
         self.initial_total_cash = initial_cash * len(ids)
         self.initial_total_shares = initial_shares * len(ids)
 
@@ -61,7 +63,7 @@ class Market:
         n_trades = 0
         for idx in self._rng.permutation(len(self.agents)):
             agent = self.agents[idx]
-            obs = self._observe(agent.agent_id)
+            obs = self.observe(agent.agent_id)
             for action in agent.act(obs, self._agent_rngs[idx]):
                 trades = self._apply(agent.agent_id, action)
                 volume += sum(t.qty for t in trades)
@@ -70,7 +72,8 @@ class Market:
         self.step_count += 1
 
     # ----- internals -------------------------------------------------------
-    def _observe(self, agent_id: str) -> Observation:
+    def observe(self, agent_id: str) -> Observation:
+        """What `agent_id` can see right now: public market data plus its own orders and position."""
         bid, ask = self.book.best_bid(), self.book.best_ask()
         if bid is not None and ask is not None:
             ref = (bid + ask) / 2
@@ -87,6 +90,7 @@ class Market:
             bid_depth=self.book.depth("buy", self.depth_levels),
             ask_depth=self.book.depth("sell", self.depth_levels),
             my_open_orders=tuple(self.book.open_orders_of(agent_id)),
+            my_position=self.accounts[agent_id].shares - self.initial_shares,
         )
 
     def _apply(self, agent_id: str, action: Action) -> List[Trade]:

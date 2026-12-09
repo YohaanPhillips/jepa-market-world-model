@@ -9,6 +9,9 @@ import matplotlib
 matplotlib.use("Agg")  # draw to a file; no window needed
 import matplotlib.pyplot as plt
 import numpy as np
+from matplotlib.ticker import FuncFormatter
+
+from sim.money import TICK_SIZE_DOLLARS
 
 
 def plot_day(
@@ -29,6 +32,9 @@ def plot_day(
     if not (0 <= start < end <= n):
         raise ValueError(f"window must satisfy 0 <= start < end <= {n}, got {window}")
     h = {k: v[start:end] for k, v in history.items()}
+    # Prices are stored in ticks; show them in dollars (1 tick = $0.01).
+    for key in ("best_bid", "best_ask", "mid", "last_price"):
+        h[key] = h[key] * TICK_SIZE_DOLLARS
     steps = np.arange(start, end)
     zoomed = (end - start) <= 400
 
@@ -41,13 +47,15 @@ def plot_day(
         steps, h["last_price"], color="tab:orange", lw=0.9, where="post",
         marker="." if zoomed else None, ms=5, label="last trade",
     )
-    ax.set_ylabel("price (ticks)")
+    ax.set_ylabel("price ($)")
+    ax.yaxis.set_major_formatter(FuncFormatter(lambda v, _: f"${v:,.2f}"))
     ax.set_title(title)
     ax.legend(loc="upper left", fontsize=8)
 
     spread = h["best_ask"] - h["best_bid"]
     axes[1].step(steps, spread, color="tab:green", lw=0.8, where="post")
-    axes[1].set_ylabel("spread")
+    axes[1].set_ylabel("spread ($)")
+    axes[1].yaxis.set_major_formatter(FuncFormatter(lambda v, _: f"${v:,.2f}"))
 
     vol = h["volume"]
     window_len = max(1, min(50, len(vol)))

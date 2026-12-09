@@ -49,3 +49,4 @@ class Observation:
     bid_depth: Tuple[Tuple[int, int], ...]  # (price, total qty), best first
     ask_depth: Tuple[Tuple[int, int], ...]
     my_open_orders: Tuple[int, ...]
+    my_position: int = 0  # shares held now minus shares at the start (negative = short)

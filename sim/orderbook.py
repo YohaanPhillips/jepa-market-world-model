@@ -47,6 +47,8 @@ class OrderBook:
         self._asks: Dict[int, Deque[Order]] = {}
         self._bid_prices: List[int] = []  # ascending; best bid is the LAST element
         self._ask_prices: List[int] = []  # ascending; best ask is the FIRST element
+        self._bid_qty: Dict[int, int] = {}  # price -> total resting quantity (kept in sync)
+        self._ask_qty: Dict[int, int] = {}
         self._orders: Dict[int, Order] = {}  # resting orders by id
         self._by_trader: Dict[str, Set[int]] = {}
         self._next_order_id = 1
@@ -76,15 +78,15 @@ class OrderBook:
         """Top `levels` price levels as (price, total_qty), best price first."""
         if side == BUY:
             prices = reversed(self._bid_prices)
-            book = self._bids
+            qty = self._bid_qty
         elif side == SELL:
             prices = iter(self._ask_prices)
-            book = self._asks
+            qty = self._ask_qty
         else:
             raise ValueError(f"bad side: {side!r}")
         out = []
         for price in prices:
-            out.append((price, sum(o.qty for o in book[price])))
+            out.append((price, qty[price]))
             if len(out) == levels:
                 break
         return tuple(out)
@@ -124,6 +126,7 @@ class OrderBook:
         book = self._bids if order.side == BUY else self._asks
         level = book[order.price]
         level.remove(order)
+        (self._bid_qty if order.side == BUY else self._ask_qty)[order.price] -= order.qty
         if not level:
             self._remove_level(order.side, order.price)
         self._forget(order)
@@ -167,6 +170,8 @@ class OrderBook:
             self._next_trade_seq += 1
             taker.qty -= fill
             maker.qty -= fill
+            level_qty = self._ask_qty if taker_is_buy else self._bid_qty
+            level_qty[best] -= fill
             if maker.qty == 0:
                 level.popleft()
                 self._forget(maker)
@@ -181,6 +186,8 @@ class OrderBook:
             book[order.price] = deque()
             insort(prices, order.price)
         book[order.price].append(order)
+        level_qty = self._bid_qty if order.side == BUY else self._ask_qty
+        level_qty[order.price] = level_qty.get(order.price, 0) + order.qty
         self._orders[order.order_id] = order
         self._by_trader.setdefault(order.trader_id, set()).add(order.order_id)
 
@@ -188,6 +195,7 @@ class OrderBook:
         book = self._bids if side == BUY else self._asks
         prices = self._bid_prices if side == BUY else self._ask_prices
         del book[price]
+        del (self._bid_qty if side == BUY else self._ask_qty)[price]
         prices.pop(bisect_left(prices, price))
 
     def _forget(self, order: Order) -> None:
